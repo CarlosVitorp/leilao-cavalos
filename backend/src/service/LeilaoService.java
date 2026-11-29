@@ -47,8 +47,6 @@ public class LeilaoService {
     public int getQuantidadeCavalos() { return quantidadeCavalos; }
     public Participante[] getParticipantes() { return participantes.clone(); }
     public int getQuantidadeParticipantes() { return quantidadeParticipantes; }
-    public Leilao[] getLeiloes() { return leiloes.clone(); }
-    public int getQuantidadeLeiloes() { return quantidadeLeiloes; }
 
     public Cavalo buscarCavalo(String pesquisa) throws CavaloNaoEncontradoException {
         if (pesquisa == null || pesquisa.isBlank()) throw new IllegalArgumentException("Informe o nome para pesquisar.");
@@ -63,12 +61,6 @@ public class LeilaoService {
     }
     public Participante buscarParticipantePorId(int id) {
         for (int i = 0; i < quantidadeParticipantes; i++) if (participantes[i].getId() == id) return participantes[i];
-        return null;
-    }
-    public Participante buscarParticipantePorCpf(String cpf) {
-        if (cpf == null || cpf.isBlank()) return null;
-        String normalizado = cpf.replaceAll("[^0-9]", "");
-        for (int i = 0; i < quantidadeParticipantes; i++) if (participantes[i].getCpf().equals(normalizado)) return participantes[i];
         return null;
     }
     public Leilao iniciarLeilao(int cavaloId) throws CavaloNaoEncontradoException {
