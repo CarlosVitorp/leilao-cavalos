@@ -18,8 +18,6 @@ O backend inicia uma API HTTP na porta 8080. Ele tambem continua exibindo o menu
 
 O frontend principal desta branch esta em `frontend/` e usa JavaFX para consumir a API HTTP do backend. Consulte [`frontend/README.md`](frontend/README.md) para executar com Maven.
 
-A interface web anterior foi preservada em `frontend-web-legacy/` como referencia.
-
 ## Como usar
 
 A aplicacao JavaFX permite cadastrar participantes, pesquisar cavalos, registrar lances, consultar historicos, encerrar e reabrir leiloes. Os dados ficam em arrays durante a execucao e sao reiniciados quando o backend termina ou quando a opcao de reset e acionada.
@@ -31,4 +29,3 @@ A aplicacao JavaFX permite cadastrar participantes, pesquisar cavalos, registrar
 - `backend/src/service/LeilaoService.java`: cadastro e buscas usando arrays;
 - `backend/src/exception`: excecoes especificas do dominio;
 - `frontend`: aplicacao desktop JavaFX;
-- `frontend-web-legacy`: interface web antiga preservada para referencia.

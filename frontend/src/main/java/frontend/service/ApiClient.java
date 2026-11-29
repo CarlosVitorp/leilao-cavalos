@@ -1,4 +1,4 @@
-package frontend;
+package frontend.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
-final class ApiClient {
+public final class ApiClient {
     private static final String BASE_URL = "http://127.0.0.1:8080/api";
 
     private final HttpClient http = HttpClient.newBuilder()
@@ -21,15 +21,15 @@ final class ApiClient {
             .build();
     private final ObjectMapper mapper = new ObjectMapper();
 
-    CompletableFuture<JsonNode> get(String path) {
+    public CompletableFuture<JsonNode> get(String path) {
         return send("GET", path, null);
     }
 
-    CompletableFuture<JsonNode> post(String path) {
+    public CompletableFuture<JsonNode> post(String path) {
         return send("POST", path, "");
     }
 
-    CompletableFuture<JsonNode> postForm(String path, String... fields) {
+    public CompletableFuture<JsonNode> postForm(String path, String... fields) {
         StringBuilder body = new StringBuilder();
         for (int i = 0; i < fields.length; i += 2) {
             if (i > 0) body.append('&');
@@ -69,8 +69,8 @@ final class ApiClient {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
-    static final class ApiException extends RuntimeException {
-        ApiException(String message) {
+    public static final class ApiException extends RuntimeException {
+        public ApiException(String message) {
             super(message);
         }
     }

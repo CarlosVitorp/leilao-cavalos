@@ -16,7 +16,6 @@ public class Lance {
 
     public Participante getParticipante() { return participante; }
     public double getValor() { return valor; }
-    public LocalDateTime getData() { return data; }
     public String getDataFormatada() { return data.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME); }
 
     @Override

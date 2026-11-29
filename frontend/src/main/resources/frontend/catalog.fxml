@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="frontend.controller.CatalogController" styleClass="app-root">
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="18" styleClass="header">
+            <padding>
+                <Insets top="18" right="32" bottom="18" left="32" />
+            </padding>
+            <children>
+                <HBox alignment="CENTER_LEFT">
+                    <children>
+                        <Label text="HARAS " styleClass="logo" />
+                        <Label text="PRIME" styleClass="logo-accent" />
+                    </children>
+                </HBox>
+                <Region HBox.hgrow="ALWAYS" />
+                <Label text="Catálogo de cavalos" styleClass="muted" />
+                <Label fx:id="connectionStatus" text="Conectando ao backend..." styleClass="connection" />
+            </children>
+        </HBox>
+    </top>
+    <left>
+        <VBox prefWidth="270" spacing="12" styleClass="sidebar">
+            <padding>
+                <Insets top="28" right="22" bottom="28" left="32" />
+            </padding>
+            <children>
+                <Label text="Cadastrar participante" styleClass="section-title" />
+                <TextField fx:id="participantNameField" promptText="Nome completo" />
+                <TextField fx:id="participantCpfField" promptText="CPF válido" />
+                <Button maxWidth="Infinity" mnemonicParsing="false" onAction="#registerParticipant"
+                        text="Salvar participante" styleClass="primary-button" />
+                <Separator />
+                <Label text="Pesquisar catálogo" styleClass="section-title" />
+                <TextField fx:id="searchField" promptText="Nome do cavalo" />
+                <Button maxWidth="Infinity" mnemonicParsing="false" onAction="#refreshCatalog"
+                        text="Atualizar catálogo" styleClass="secondary-button" />
+                <Button maxWidth="Infinity" mnemonicParsing="false" onAction="#resetData"
+                        text="Resetar dados" styleClass="secondary-button" />
+                <Separator />
+                <Label fx:id="feedback" wrapText="true" styleClass="feedback" />
+            </children>
+        </VBox>
+    </left>
+    <center>
+        <ScrollPane fitToWidth="true" styleClass="catalog-scroll">
+            <content>
+                <VBox>
+                    <VBox spacing="8" styleClass="hero">
+                        <padding>
+                            <Insets top="28" right="32" bottom="28" left="32" />
+                        </padding>
+                        <children>
+                            <Label text="LEILÃO DE CAVALOS" styleClass="eyebrow" />
+                            <Label text="Encontre seu próximo campeão." styleClass="hero-title" />
+                            <Label text="Cadastre participantes e acompanhe os lances em tempo real."
+                                   styleClass="hero-description" />
+                        </children>
+                    </VBox>
+                    <Label text="Cavalos disponíveis" styleClass="catalog-title" />
+                    <FlowPane fx:id="horseGrid" hgap="18" vgap="18" styleClass="horse-grid">
+                        <padding>
+                            <Insets top="0" right="32" bottom="32" left="32" />
+                        </padding>
+                    </FlowPane>
+                </VBox>
+            </content>
+        </ScrollPane>
+    </center>
+</BorderPane>
