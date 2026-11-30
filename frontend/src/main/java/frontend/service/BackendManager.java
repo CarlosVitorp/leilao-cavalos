@@ -4,48 +4,37 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 
 public final class BackendManager implements AutoCloseable {
     private final ApiClient api;
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
     private Process backendProcess;
 
     public BackendManager(ApiClient api) {
         this.api = api;
     }
 
-    public CompletableFuture<Void> ensureAvailable() {
-        CompletableFuture<Void> result = new CompletableFuture<>();
-        api.get("/cavalos").whenComplete((ignored, error) -> {
-            if (error == null) {
-                result.complete(null);
-            } else if (startBackendProcess()) {
-                retry(result, 0);
-            } else {
-                result.completeExceptionally(new IllegalStateException(
-                        "Backend offline. Compile backend/src antes de iniciar o frontend."));
-            }
-        });
-        return result;
-    }
-
-    private void retry(CompletableFuture<Void> result, int attempt) {
-        if (attempt >= 15) {
-            result.completeExceptionally(new IllegalStateException(
-                    "Não foi possível iniciar o backend na porta 8080."));
+    public void ensureAvailable() {
+        try {
+            api.get("/cavalos");
             return;
+        } catch (ApiClient.ApiException ignored) { }
+
+        if (!startBackendProcess()) {
+            throw new IllegalStateException("Backend offline. Compile backend/src antes de iniciar o frontend.");
         }
-        scheduler.schedule(() -> api.get("/cavalos").whenComplete((ignored, error) -> {
-            if (error == null) {
-                result.complete(null);
-            } else {
-                retry(result, attempt + 1);
+        for (int attempt = 0; attempt < 15; attempt++) {
+            try {
+                Thread.sleep(300);
+                api.get("/cavalos");
+                return;
+            } catch (ApiClient.ApiException ignored) {
+                // O servidor ainda está iniciando.
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Inicialização do backend interrompida.", e);
             }
-        }), 300, TimeUnit.MILLISECONDS);
+        }
+        throw new IllegalStateException("Não foi possível iniciar o backend na porta 8080.");
     }
 
     private boolean startBackendProcess() {
@@ -70,7 +59,6 @@ public final class BackendManager implements AutoCloseable {
 
     @Override
     public void close() {
-        scheduler.shutdownNow();
         if (backendProcess != null && backendProcess.isAlive()) {
             try {
                 backendProcess.getOutputStream().close();

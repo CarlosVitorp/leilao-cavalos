@@ -6,7 +6,6 @@ import frontend.model.Horse;
 import frontend.model.Participant;
 import frontend.service.ApiClient;
 import frontend.service.BackendManager;
-import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -20,18 +19,15 @@ import javafx.scene.layout.VBox;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.CompletionException;
-import java.util.stream.Collectors;
 
 public final class CatalogController {
     private static final Locale BRAZIL = Locale.forLanguageTag("pt-BR");
     private static final NumberFormat CURRENCY = NumberFormat.getCurrencyInstance(BRAZIL);
 
-    private final ApiClient api;
-    private final BackendManager backendManager;
+    private final ApiClient api = new ApiClient();
+    private final BackendManager backendManager = new BackendManager(api);
 
     @FXML private TextField searchField;
     @FXML private TextField participantNameField;
@@ -42,11 +38,6 @@ public final class CatalogController {
 
     private List<Horse> horses = List.of();
     private List<Participant> participants = List.of();
-
-    public CatalogController(ApiClient api, BackendManager backendManager) {
-        this.api = api;
-        this.backendManager = backendManager;
-    }
 
     @FXML
     private void initialize() {
@@ -64,17 +55,15 @@ public final class CatalogController {
         }
 
         setBusy("Salvando participante...");
-        api.postForm("/participantes", "nome", name, "cpf", cpf).whenComplete((json, error) ->
-                onFxThread(() -> {
-                    if (error != null) {
-                        showFeedback(errorMessage(error), true);
-                        return;
-                    }
-                    participantNameField.clear();
-                    participantCpfField.clear();
-                    showFeedback("Participante cadastrado com ID " + json.get("id").asInt() + ".", false);
-                    loadData();
-                }));
+        try {
+            JsonNode json = api.postForm("/participantes", "nome", name, "cpf", cpf);
+            participantNameField.clear();
+            participantCpfField.clear();
+            showFeedback("Participante cadastrado com ID " + json.get("id").asInt() + ".", false);
+            loadData();
+        } catch (RuntimeException error) {
+            showFeedback(error.getMessage(), true);
+        }
     }
 
     @FXML
@@ -85,55 +74,53 @@ public final class CatalogController {
     @FXML
     private void resetData() {
         setBusy("Resetando dados...");
-        backendManager.ensureAvailable()
-                .thenCompose(ignored -> api.post("/resetar"))
-                .whenComplete((ignored, error) -> onFxThread(() -> {
-                    if (error != null) showFeedback(errorMessage(error), true);
-                    else loadData();
-                }));
+        try {
+            backendManager.ensureAvailable();
+            api.post("/resetar");
+            loadData();
+        } catch (RuntimeException error) {
+            showFeedback(error.getMessage(), true);
+        }
     }
 
     private void loadInitialData() {
         setBusy("Verificando backend...");
-        backendManager.ensureAvailable()
-                .thenCompose(ignored -> api.post("/resetar"))
-                .whenComplete((ignored, error) -> onFxThread(() -> {
-                    if (error != null) {
-                        showOffline(errorMessage(error));
-                    } else {
-                        loadData();
-                    }
-                }));
+        try {
+            backendManager.ensureAvailable();
+            api.post("/resetar");
+            loadData();
+        } catch (RuntimeException error) {
+            showOffline(error.getMessage());
+        }
     }
 
     private void loadData() {
         setBusy("Carregando catálogo...");
-        api.get("/cavalos").thenCombine(api.get("/participantes"), (horseJson, participantJson) -> {
-            List<Horse> loadedHorses = toList(horseJson, Horse::fromJson);
-            List<Participant> loadedParticipants = toList(participantJson, Participant::fromJson);
-            return new CatalogData(loadedHorses, loadedParticipants);
-        }).whenComplete((data, error) -> onFxThread(() -> {
-            if (error != null) {
-                showOffline(errorMessage(error));
-                return;
-            }
-            horses = data.horses();
-            participants = data.participants();
+        try {
+            JsonNode horseJson = api.get("/cavalos");
+            JsonNode participantJson = api.get("/participantes");
+            horses = new ArrayList<>();
+            for (JsonNode node : horseJson) horses.add(Horse.fromJson(node));
+            participants = new ArrayList<>();
+            for (JsonNode node : participantJson) participants.add(Participant.fromJson(node));
             connectionStatus.setText("Backend conectado");
             connectionStatus.getStyleClass().removeAll("offline");
             connectionStatus.getStyleClass().add("online");
             renderHorses();
             showFeedback("Catálogo atualizado.", false);
-        }));
+        } catch (RuntimeException error) {
+            showOffline(error.getMessage());
+        }
     }
 
     private void renderHorses() {
         String query = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase(BRAZIL);
-        horseGrid.getChildren().setAll(horses.stream()
-                .filter(horse -> horse.name().toLowerCase(BRAZIL).contains(query))
-                .sorted(Comparator.comparing(Horse::name))
-                .map(this::createHorseCard)
-                .collect(Collectors.toList()));
+        horseGrid.getChildren().clear();
+        for (Horse horse : horses) {
+            if (horse.name().toLowerCase(BRAZIL).contains(query)) {
+                horseGrid.getChildren().add(createHorseCard(horse));
+            }
+        }
 
         if (horseGrid.getChildren().isEmpty()) {
             Label empty = new Label("Nenhum cavalo encontrado.");
@@ -195,36 +182,31 @@ public final class CatalogController {
             setBusy("Registrando lance...");
             api.postForm("/leiloes/" + horse.id() + "/lances",
                     "participanteId", String.valueOf(participant.id()),
-                    "valor", String.valueOf(value)).whenComplete((ignored, error) -> onFxThread(() -> {
-                        if (error != null) showFeedback(errorMessage(error), true);
-                        else {
-                            showFeedback("Lance registrado.", false);
-                            loadData();
-                        }
-                    }));
+                    "valor", String.valueOf(value));
+            showFeedback("Lance registrado.", false);
+            loadData();
         } catch (NumberFormatException e) {
             showFeedback("Informe um valor de lance válido.", true);
+        } catch (RuntimeException e) {
+            showFeedback(e.getMessage(), true);
         }
     }
 
     private void executeAction(Horse horse, String action, String successMessage) {
         setBusy("Atualizando leilão...");
-        api.post("/leiloes/" + horse.id() + "/" + action).whenComplete((ignored, error) -> onFxThread(() -> {
-            if (error != null) showFeedback(errorMessage(error), true);
-            else {
-                showFeedback(successMessage, false);
-                loadData();
-            }
-        }));
+        try {
+            api.post("/leiloes/" + horse.id() + "/" + action);
+            showFeedback(successMessage, false);
+            loadData();
+        } catch (RuntimeException error) {
+            showFeedback(error.getMessage(), true);
+        }
     }
 
     private void showHistory(Horse horse) {
         setBusy("Consultando histórico...");
-        api.get("/leiloes/" + horse.id()).whenComplete((json, error) -> onFxThread(() -> {
-            if (error != null) {
-                showFeedback(errorMessage(error), true);
-                return;
-            }
+        try {
+            JsonNode json = api.get("/leiloes/" + horse.id());
             ListView<String> history = new ListView<>();
             List<String> entries = new ArrayList<>();
             for (JsonNode bidNode : json.withArray("lances")) {
@@ -239,7 +221,9 @@ public final class CatalogController {
             dialog.getDialogPane().setContent(history);
             dialog.showAndWait();
             showFeedback("Histórico consultado.", false);
-        }));
+        } catch (RuntimeException error) {
+            showFeedback(error.getMessage(), true);
+        }
     }
 
     private void setBusy(String message) {
@@ -275,24 +259,6 @@ public final class CatalogController {
         return CURRENCY.format(value);
     }
 
-    private static String errorMessage(Throwable error) {
-        Throwable cause = error;
-        while ((cause instanceof CompletionException || cause.getCause() != null) && cause.getCause() != null) {
-            cause = cause.getCause();
-        }
-        return cause.getMessage() == null ? "Erro na operação." : cause.getMessage();
-    }
-
-    private static void onFxThread(Runnable action) {
-        Platform.runLater(action);
-    }
-
-    private static <T> List<T> toList(JsonNode array, java.util.function.Function<JsonNode, T> mapper) {
-        List<T> result = new ArrayList<>();
-        array.forEach(node -> result.add(mapper.apply(node)));
-        return result;
-    }
-
     private static Button primaryButton(String text) {
         Button button = new Button(text);
         button.getStyleClass().add("primary-button");
@@ -305,5 +271,4 @@ public final class CatalogController {
         return button;
     }
 
-    private record CatalogData(List<Horse> horses, List<Participant> participants) { }
 }
