@@ -21,15 +21,15 @@ public final class ApiClient {
             .build();
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public CompletableFuture<JsonNode> get(String path) {
+    public JsonNode get(String path) {
         return send("GET", path, null);
     }
 
-    public CompletableFuture<JsonNode> post(String path) {
+    public JsonNode post(String path) {
         return send("POST", path, "");
     }
 
-    public CompletableFuture<JsonNode> postForm(String path, String... fields) {
+    public JsonNode postForm(String path, String... fields) {
         StringBuilder body = new StringBuilder();
         for (int i = 0; i < fields.length; i += 2) {
             if (i > 0) body.append('&');
@@ -38,7 +38,7 @@ public final class ApiClient {
         return send("POST", path, body.toString());
     }
 
-    private CompletableFuture<JsonNode> send(String method, String path, String body) {
+    private JsonNode send(String method, String path, String body) {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(BASE_URL + path))
                 .timeout(Duration.ofSeconds(8))
                 .header("Accept", "application/json");
@@ -50,19 +50,20 @@ public final class ApiClient {
             builder.GET();
         }
 
-        return http.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-                .thenCompose(response -> {
-                    try {
-                        JsonNode json = mapper.readTree(response.body());
-                        if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                            return CompletableFuture.completedFuture(json);
-                        }
-                        String message = json.has("erro") ? json.get("erro").asText() : "Erro na operação.";
-                        return CompletableFuture.failedFuture(new ApiException(message));
-                    } catch (IOException e) {
-                        return CompletableFuture.failedFuture(new ApiException("Resposta inválida do backend."));
-                    }
-                });
+        try {
+            HttpResponse<String> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            JsonNode json = mapper.readTree(response.body());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                String message = json.has("erro") ? json.get("erro").asText() : "Erro na operação.";
+                throw new ApiException(message);
+            }
+            return json;
+        } catch (IOException e) {
+            throw new ApiException("Não foi possível conectar ao backend.", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ApiException("A requisição foi interrompida.", e);
+        }
     }
 
     private static String encode(String value) {
@@ -73,5 +74,7 @@ public final class ApiClient {
         public ApiException(String message) {
             super(message);
         }
+
+        public ApiException(String message, Throwable cause) { super(message, cause); }
     }
 }
